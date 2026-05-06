@@ -27,28 +27,40 @@ PAGE_ID="6716457c-b2f2-8231-8f52-81e31af053ac"
 
 ## Operations
 
-### Add a new task
+### Add a new task (at the top, under the most recent entry)
+
+When adding a task, first get the current first block ID, then insert after it so new tasks go below the latest existing task (not at the very top):
 
 ```bash
+# Step 1: Get current first block ID
+FIRST_BLOCK=$(curl -s "https://api.notion.com/v1/blocks/$PAGE_ID/children?page_size=1" \
+  -H "Authorization: Bearer $NOTION_KEY" \
+  -H "Notion-Version: $NOTION_VERSION" \
+  | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('results',[{}])[0].get('id',''))")
+
+# Step 2: Append new task after the first block
 curl -s -X PATCH "https://api.notion.com/v1/blocks/$PAGE_ID/children" \
   -H "Authorization: Bearer $NOTION_KEY" \
   -H "Notion-Version: $NOTION_VERSION" \
   -H "Content-Type: application/json" \
-  -d '{
-    "children": [{
-      "object": "block",
-      "type": "to_do",
-      "to_do": {
-        "rich_text": [{"type": "text", "text": {"content": "Task name here"}}],
-        "checked": false
-      }
-    }]
-  }' | python3 -c "
+  -d "{\
+    \"children\": [{\
+      \"object\": \"block\",\
+      \"type\": \"to_do\",\
+      \"to_do\": {\
+        \"rich_text\": [{\"type\": \"text\", \"text\": {\"content\": \"Task name here\"}}],\
+        \"checked\": false\
+      }\
+    }],\
+    \"after\": \"$FIRST_BLOCK\"\
+  }" | python3 -c "
 import json,sys
 d=json.load(sys.stdin)
 b=d.get('results',[{}])[0]
 print(b.get('id'))
-"
+```
+
+Or if the page is empty, add without the `after` parameter.
 ```
 
 ### Mark a task as done (check the box)
